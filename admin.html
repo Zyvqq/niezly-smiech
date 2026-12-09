@@ -1,27 +1,82 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="pl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Panel administratora | NiezłyŚmiech</title>
-<style>
-body{margin:0;padding:24px;background:#10121b;color:#f5f5f7;font-family:Arial,sans-serif}main{max-width:900px;margin:auto;background:#1b1e2b;padding:24px;border-radius:16px;border:1px solid #34394d}h1{margin-top:0}p{color:#b9bfd0}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{text-align:left;padding:12px;border-bottom:1px solid #34394d;overflow-wrap:anywhere}button{padding:10px 14px;border:0;border-radius:8px;background:#8b5cf6;color:white;cursor:pointer}
-</style></head>
-<body><main><h1>Panel administratora</h1><p>Lista akceptacji regulaminu. Wpisy są automatycznie usuwane po 30 dniach.</p><button id="reload">Odśwież</button><p id="status"></p><table><thead><tr><th>Data i godzina (UTC)</th><th>Adres IP</th></tr></thead><tbody id="rows"></tbody></table></main>
-<script>
-async function load(){
- const status=document.getElementById("status"), rows=document.getElementById("rows");
- status.textContent="Ładowanie…"; rows.innerHTML="";
- try{
-  const r=await fetch("/api/admin/visits");
-  if(!r.ok) throw new Error("Nie udało się pobrać danych.");
-  const data=await r.json();
-  for(const item of data){
-   const tr=document.createElement("tr"), date=document.createElement("td"), ip=document.createElement("td");
-   date.textContent=item.timestamp; ip.textContent=item.ip;
-   tr.append(date,ip); rows.appendChild(tr);
-  }
-  status.textContent=`Liczba zapisanych akceptacji: ${data.length}`;
- }catch(e){status.textContent="Błąd ładowania. Odśwież stronę i sprawdź logowanie."}
-}
-document.getElementById("reload").addEventListener("click",load);load();
-</script></body></html>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel administratora</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #111; color: white; padding: 20px; }
+    h1 { color: #8b5cf6; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: #1d1d1d; }
+    th, td { padding: 12px; border: 1px solid #444; text-align: left; }
+    th { background: #29213d; }
+    tr:nth-child(even) { background: #252525; }
+    button { padding: 10px 15px; margin-bottom: 15px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Panel administratora</h1>
+  <p>Wizyty z ostatnich 30 dni</p>
+  <button onclick="loadVisits()">Odśwież</button>
+  <p id="status">Ładowanie...</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>IP</th>
+          <th>Miasto</th>
+          <th>Region</th>
+          <th>Kraj</th>
+        </tr>
+      </thead>
+      <tbody id="visits"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function loadVisits() {
+      const status = document.getElementById("status");
+      const tbody = document.getElementById("visits");
+
+      status.textContent = "Ładowanie...";
+      try {
+        const response = await fetch("/api/admin/visits");
+
+        if (!response.ok) throw new Error("Brak dostępu");
+
+        const visits = await response.json();
+        tbody.replaceChildren();
+
+        for (const visit of visits) {
+          const row = document.createElement("tr");
+
+          [
+            new Date(visit.timestamp).toLocaleString("pl-PL"),
+            visit.ip,
+            visit.city,
+            visit.region,
+            visit.country
+          ].forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value || "Nieznane";
+            row.appendChild(cell);
+          });
+
+          tbody.appendChild(row);
+        }
+
+        status.textContent = `Liczba wizyt: ${visits.length}`;
+      } catch (error) {
+        status.textContent = "Nie udało się pobrać danych. Sprawdź logowanie.";
+      }
+    }
+
+    loadVisits();
+  </script>
+</body>
+</html>
+
