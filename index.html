@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NiezłyŚmiech</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at top,#30204c,#10101a 60%);color:#f7f3ff;font-family:system-ui,sans-serif;padding:24px}
+    main{max-width:620px;width:100%;text-align:center;background:#ffffff0d;border:1px solid #ffffff20;border-radius:24px;padding:38px;box-shadow:0 20px 70px #0006}
+    h1{font-size:clamp(2.4rem,8vw,4.2rem);margin:0 0 8px;letter-spacing:-.06em}p{color:#c9c1d8;line-height:1.6}
+    .notice{font-size:.92rem;text-align:left;background:#ffffff0b;border-radius:14px;padding:16px;margin:24px 0}
+    button{border:0;border-radius:999px;background:#c4a4ff;color:#211333;font-weight:750;font-size:1rem;padding:14px 22px;cursor:pointer}
+    button:disabled{opacity:.6;cursor:default}#status{min-height:28px;margin-top:16px;color:#d9c7ff}
+    a{color:#c4a4ff}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>NiezłyŚmiech</h1>
+    <p>Mała strona, duży uśmiech. 😄</p>
+    <p style="font-size:.9rem">Klikając, zgadzasz się na zapisanie IP oraz czasu wizyty.</p>
+    <button id="agree">Akceptuj i kontynuuj</button>
+    <div id="status" role="status" aria-live="polite"></div>
+  </main>
+  <script>
+    const button = document.querySelector("#agree");
+    const status = document.querySelector("#status");
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      status.textContent = "Zapisywanie zgody…";
+      try {
+        const response = await fetch("/api/visit", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({consent:true})
+        });
+        if (!response.ok) throw new Error("Nie udało się zapisać.");
+        status.textContent = "Dziękujemy. Zgoda została zapisana.";
+        button.textContent = "Gotowe";
+      } catch {
+        status.textContent = "Coś poszło nie tak. Spróbuj ponownie.";
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
