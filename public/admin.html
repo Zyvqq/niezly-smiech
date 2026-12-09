@@ -1,27 +1,75 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="pl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Panel administratora | NiezłyŚmiech</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel administratora</title>
 <style>
-body{margin:0;padding:24px;background:#10121b;color:#f5f5f7;font-family:Arial,sans-serif}main{max-width:900px;margin:auto;background:#1b1e2b;padding:24px;border-radius:16px;border:1px solid #34394d}h1{margin-top:0}p{color:#b9bfd0}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{text-align:left;padding:12px;border-bottom:1px solid #34394d;overflow-wrap:anywhere}button{padding:10px 14px;border:0;border-radius:8px;background:#8b5cf6;color:white;cursor:pointer}
-</style></head>
-<body><main><h1>Panel administratora</h1><p>Lista akceptacji regulaminu. Wpisy są automatycznie usuwane po 30 dniach.</p><button id="reload">Odśwież</button><p id="status"></p><table><thead><tr><th>Data i godzina (UTC)</th><th>Adres IP</th></tr></thead><tbody id="rows"></tbody></table></main>
+body{margin:0;padding:24px;background:#10121b;color:white;font-family:Arial}
+main{max-width:1100px;margin:auto;background:#1b1e2b;padding:24px;border-radius:16px}
+h1{color:#a78bfa}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:18px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid #444}
+th{background:#29213d}
+button{padding:10px 14px;background:#8b5cf6;color:white;border:0;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1>Panel administratora</h1>
+<p>Lista zaakceptowanych wizyt</p>
+<button onclick="load()">Odśwież</button>
+<p id="status">Ładowanie...</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>IP</th>
+<th>Miasto</th>
+<th>Region</th>
+<th>Kraj</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+</main>
 <script>
 async function load(){
- const status=document.getElementById("status"), rows=document.getElementById("rows");
- status.textContent="Ładowanie…"; rows.innerHTML="";
+ const status=document.getElementById("status");
+ const rows=document.getElementById("rows");
+ status.textContent="Ładowanie...";
+ rows.replaceChildren();
+
  try{
-  const r=await fetch("/api/admin/visits");
-  if(!r.ok) throw new Error("Nie udało się pobrać danych.");
-  const data=await r.json();
+  const response=await fetch("/api/admin/visits");
+  if(!response.ok) throw new Error("Błąd");
+  const data=await response.json();
+
   for(const item of data){
-   const tr=document.createElement("tr"), date=document.createElement("td"), ip=document.createElement("td");
-   date.textContent=item.timestamp; ip.textContent=item.ip;
-   tr.append(date,ip); rows.appendChild(tr);
+   const tr=document.createElement("tr");
+   [
+    new Date(item.timestamp).toLocaleString("pl-PL"),
+    item.ip,
+    item.city,
+    item.region,
+    item.country
+   ].forEach(value=>{
+    const td=document.createElement("td");
+    td.textContent=value||"Nieznane";
+    tr.appendChild(td);
+   });
+   rows.appendChild(tr);
   }
-  status.textContent=`Liczba zapisanych akceptacji: ${data.length}`;
- }catch(e){status.textContent="Błąd ładowania. Odśwież stronę i sprawdź logowanie."}
+  status.textContent="Liczba wizyt: "+data.length;
+ }catch(e){
+  status.textContent="Błąd pobierania danych lub logowania";
+ }
 }
-document.getElementById("reload").addEventListener("click",load);load();
-</script></body></html>
+load();
+</script>
+</body>
+</html>
