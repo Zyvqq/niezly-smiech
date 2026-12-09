@@ -1,98 +1,129 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
-const crypto = require("crypto");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+
 const DATA_DIR = path.join(__dirname, "data");
 const LOG_FILE = path.join(DATA_DIR, "visits.jsonl");
-const RETENTION_DAYS = 30;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
-app.disable("x-powered-by");
 
-// Render and many hosting providers sit behind one trusted proxy.
-// Do not manually trust arbitrary X-Forwarded-For values.
-if (process.env.RENDER || process.env.TRUST_PROXY === "1") {
-  app.set("trust proxy", 1);
-}
-
-app.use(express.json({ limit: "10kb" }));
+app.set("trust proxy", 1);
+app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
-function getClientIp(req) {
+function getClientIP(req) {
   return req.ip || req.socket.remoteAddress || "unknown";
 }
 
-function pruneOldEntries() {
-  if (!fs.existsSync(LOG_FILE)) return;
-  const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
-  const kept = fs.readFileSync(LOG_FILE, "utf8")
-    .split("\n")
-    .filter(Boolean)
-    .filter(line => {
-      try { return new Date(JSON.parse(line).timestamp).getTime() >= cutoff; }
-      catch { return false; }
-    });
-  fs.writeFileSync(LOG_FILE, kept.length ? kept.join("\n") + "\n" : "", { mode: 0o600 });
-}
+async function getApproxLocation(ip) {
+  if (!ip || ip === "unknown" || ip === "::1" || ip === "127.0.0.1") {
+    return { city: "Nieznane", region: "Nieznany", country: "Nieznany" };
+  }
 
-function safeEqual(a, b) {
-  const aa = Buffer.from(String(a));
-  const bb = Buffer.from(String(b));
-  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+  try {
+    const response = await fetch(
+      `https://ipapi.co/${encodeURIComponent(ip)}/json/`
+    );
+
+    if (!response.ok) throw new Error("Location lookup failed");
+
+    const data = await response.json();
+
+    if (data.error) throw new Error("Invalid IP lookup");
+
+    return {
+      city: data.city || "Nieznane",
+      region: data.region || "Nieznany",
+      country: data.country_name || "Nieznany"
+    };
+  } catch {
+    return { city: "Nieznane", region: "Nieznany", country: "Nieznany" };
+  }
 }
 
 function requireAdmin(req, res, next) {
-  if (!ADMIN_PASSWORD) {
-    return res.status(503).send("Panel administratora nie jest skonfigurowany. Ustaw zmienną ADMIN_PASSWORD w hostingu.");
+  const expected = process.env.ADMIN_PASSWORD;
+
+  if (!expected) {
+    return res.status(503).send("Brak ustawionego ADMIN_PASSWORD");
   }
+
   const header = req.headers.authorization || "";
-  const match = header.match(/^Basic\s+(.+)$/i);
-  if (!match) {
-    res.set("WWW-Authenticate", 'Basic realm="NiezlySmiech Admin"');
-    return res.status(401).send("Wymagane logowanie administratora.");
+  const [scheme, encoded] = header.split(" ");
+
+  if (scheme !== "Basic" || !encoded) {
+    res.set("WWW-Authenticate", 'Basic realm="Admin"');
+    return res.status(401).send("Logowanie wymagane");
   }
-  let decoded = "";
-  try { decoded = Buffer.from(match[1], "base64").toString("utf8"); } catch {}
-  const password = decoded.includes(":") ? decoded.slice(decoded.indexOf(":") + 1) : "";
-  if (!safeEqual(password, ADMIN_PASSWORD)) {
-    res.set("WWW-Authenticate", 'Basic realm="NiezlySmiech Admin"');
-    return res.status(401).send("Nieprawidłowe hasło.");
+
+  let credentials;
+  try {
+    credentials = Buffer.from(encoded, "base64").toString();
+  } catch {
+    return res.status(401).send("Nieprawidłowe logowanie");
   }
+
+  const password = credentials.slice(credentials.indexOf(":") + 1);
+
+  if (password !== expected) {
+    res.set("WWW-Authenticate", 'Basic realm="Admin"');
+    return res.status(401).send("Nieprawidłowe hasło");
+  }
+
   next();
 }
 
-// IP aplikacja zapisuje dopiero po kliknięciu "Akceptuj i kontynuuj".
-app.post("/api/consent", (req, res) => {
+// Rejestrowanie wizyty dopiero po akceptacji informacji o prywatności
+app.post("/api/consent", async (req, res) => {
   if (req.body?.accepted !== true) {
-    return res.status(400).json({ error: "Brak akceptacji." });
+    return res.status(400).json({ error: "Wymagana akceptacja" });
   }
-  pruneOldEntries();
-  const entry = {
+
+  const ip = getClientIP(req);
+  const location = await getApproxLocation(ip);
+
+  const visit = {
     timestamp: new Date().toISOString(),
-    ip: getClientIp(req)
+    ip,
+    ...location
   };
-  fs.appendFileSync(LOG_FILE, JSON.stringify(entry) + "\n", { mode: 0o600 });
-  res.json({ ok: true });
+
+  try {
+    fs.appendFileSync(LOG_FILE, JSON.stringify(visit) + "\n");
+    res.json({ success: true });
+  } catch {
+    res.status(500).json({ error: "Nie udało się zapisać wizyty" });
+  }
 });
 
+// Panel administratora
 app.get("/admin", requireAdmin, (req, res) => {
   res.sendFile(path.join(__dirname, "public", "admin.html"));
 });
 
 app.get("/api/admin/visits", requireAdmin, (req, res) => {
-  pruneOldEntries();
-  if (!fs.existsSync(LOG_FILE)) return res.json([]);
-  const rows = fs.readFileSync(LOG_FILE, "utf8").split("\n").filter(Boolean);
-  const visits = rows.map(line => {
-    try { return JSON.parse(line); } catch { return null; }
-  }).filter(Boolean).reverse();
-  res.json(visits);
+  try {
+    if (!fs.existsSync(LOG_FILE)) return res.json([]);
+
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+
+    const visits = fs.readFileSync(LOG_FILE, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map(line => {
+        try { return JSON.parse(line); } catch { return null; }
+      })
+      .filter(v => v && Date.parse(v.timestamp) >= cutoff);
+
+    res.json(visits.reverse());
+  } catch {
+    res.status(500).json({ error: "Błąd odczytu danych" });
+  }
 });
 
 app.listen(PORT, () => {
-  console.log(`NiezlySmiech działa na porcie ${PORT}`);
+  console.log(`Serwer działa na porcie ${PORT}`);
 });
