@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NiezłyŚmiech</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#10121b;color:#f5f5f7;font-family:Arial,sans-serif;display:grid;place-items:center;padding:24px}
+    .card{width:min(720px,100%);background:#1b1e2b;border:1px solid #34394d;border-radius:18px;padding:28px;box-shadow:0 18px 60px #0006}
+    h1{margin:0 0 8px;font-size:30px}h2{font-size:18px;margin:24px 0 10px}.muted{color:#b9bfd0;line-height:1.55}
+    .terms{max-height:300px;overflow:auto;background:#121521;border:1px solid #34394d;border-radius:12px;padding:16px;line-height:1.55}
+    ol{padding-left:22px;margin:0}li{padding:0 0 9px}.notice{background:#29253a;border-left:4px solid #a78bfa;padding:12px 14px;border-radius:8px;line-height:1.5;margin:18px 0}
+    button{width:100%;border:0;border-radius:10px;padding:15px 18px;background:#8b5cf6;color:white;font-size:16px;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.6;cursor:wait}.status{min-height:24px;margin-top:12px;color:#c4b5fd;text-align:center}
+    .welcome{display:none;text-align:center;padding:42px 10px}.welcome h2{font-size:28px}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <section id="gate">
+      <h1>NiezłyŚmiech</h1>
+      <p class="muted">Przed wejściem zapoznaj się z regulaminem strony.</p>
+      <div class="notice"><strong>Informacja o prywatności:</strong> Po kliknięciu „Akceptuj i kontynuuj” serwis zapisze Twój adres IP oraz datę i godzinę akceptacji. Dane służą ochronie serwisu i wykrywaniu nadużyć. Wpisy są automatycznie usuwane po 30 dniach.</div>
+      <h2>Regulamin korzystania ze strony</h2>
+      <div class="terms">
+        <ol>
+          <li>Korzystanie ze strony jest dobrowolne.</li>
+          <li>Użytkownik powinien korzystać z serwisu zgodnie z prawem.</li>
+          <li>Zabronione jest podejmowanie prób nieuprawnionego dostępu do serwisu.</li>
+          <li>Zabronione jest celowe zakłócanie działania strony.</li>
+          <li>Użytkownik powinien szanować prawa i prywatność innych osób.</li>
+          <li>Administrator może aktualizować treści i funkcje strony.</li>
+          <li>Serwis może być czasowo niedostępny z przyczyn technicznych.</li>
+          <li>Zabronione jest wykorzystywanie serwisu do wysyłania spamu.</li>
+          <li>Administrator może reagować na nadużycia i naruszenia regulaminu.</li>
+          <li><strong>Po akceptacji regulaminu serwis zapisuje adres IP odwiedzającego oraz datę i godzinę akceptacji w celu ochrony serwisu i wykrywania nadużyć. Dane są przechowywane przez maksymalnie 30 dni, a następnie automatycznie usuwane.</strong></li>
+          <li>Adres IP może być daną osobową, dlatego jest chroniony i dostępny wyłącznie dla upoważnionego administratora.</li>
+          <li>Dane nie są sprzedawane ani wykorzystywane do profilowania reklamowego.</li>
+          <li>Użytkownik może skontaktować się z administratorem w sprawach prywatności.</li>
+          <li>Administrator powinien zabezpieczać dane przed nieuprawnionym dostępem.</li>
+          <li>Użytkownik nie powinien publikować cudzych danych bez odpowiedniej podstawy.</li>
+          <li>Linki zewnętrzne mogą prowadzić do serwisów zarządzanych przez inne podmioty.</li>
+          <li>Administrator może ograniczyć dostęp w przypadku nadużyć.</li>
+          <li>Regulamin może być zmieniany, a aktualna wersja jest publikowana na tej stronie.</li>
+          <li>W sprawach dotyczących danych użytkownikowi przysługują prawa wynikające z właściwych przepisów.</li>
+          <li>W sprawach nieuregulowanych regulaminem zastosowanie mają obowiązujące przepisy prawa.</li>
+        </ol>
+      </div>
+      <button id="accept">Akceptuj i kontynuuj</button>
+      <div class="status" id="status" role="status"></div>
+    </section>
+    <section id="welcome" class="welcome">
+      <h2>Witaj na NiezłyŚmiech!</h2>
+      <p class="muted">Możesz przejść dalej. Miłego korzystania ze strony.</p>
+    </section>
+  </main>
+  <script>
+    const button = document.getElementById("accept");
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      document.getElementById("status").textContent = "Zapisywanie akceptacji…";
+      try {
+        const response = await fetch("/api/consent", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({accepted:true})
+        });
+        if (!response.ok) throw new Error("Nie udało się zapisać akceptacji.");
+        document.getElementById("gate").style.display = "none";
+        document.getElementById("welcome").style.display = "block";
+      } catch (error) {
+        document.getElementById("status").textContent = "Wystąpił błąd. Odśwież stronę i spróbuj ponownie.";
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

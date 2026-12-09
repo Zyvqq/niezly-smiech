@@ -2,8 +2,12 @@
   "name": "niezly-smiech",
   "version": "1.0.0",
   "private": true,
-  "description": "NiezłyŚmiech: publiczna strona z jawną zgodą na zapis wizyty",
+  "description": "NiezlySmiech - strona z jawnym komunikatem o rejestrowaniu IP po akceptacji",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "express": "^4.21.2" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
 }

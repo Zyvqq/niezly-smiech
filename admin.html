@@ -2,39 +2,26 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Panel | NiezłyŚmiech</title>
+<title>Panel administratora | NiezłyŚmiech</title>
 <style>
-body{margin:0;padding:28px;background:#11111b;color:#f5f0ff;font:16px system-ui}main{max-width:900px;margin:auto}h1{font-size:2rem}p{color:#c8bfd7}button{padding:10px 16px;border:0;border-radius:10px;background:#c4a4ff;font-weight:700;cursor:pointer}table{width:100%;border-collapse:collapse;margin-top:20px;background:#ffffff08}th,td{text-align:left;padding:12px;border-bottom:1px solid #ffffff20;overflow-wrap:anywhere}th{color:#c4a4ff}#status{margin-top:14px;color:#c4a4ff}
+body{margin:0;padding:24px;background:#10121b;color:#f5f5f7;font-family:Arial,sans-serif}main{max-width:900px;margin:auto;background:#1b1e2b;padding:24px;border-radius:16px;border:1px solid #34394d}h1{margin-top:0}p{color:#b9bfd0}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{text-align:left;padding:12px;border-bottom:1px solid #34394d;overflow-wrap:anywhere}button{padding:10px 14px;border:0;border-radius:8px;background:#8b5cf6;color:white;cursor:pointer}
 </style></head>
-<body><main>
-<h1>Panel administratora</h1>
-<p>Przeglądaj wyłącznie wizyty, których zapis zaakceptował odwiedzający. Przeglądarka poprosi o hasło administratora.</p>
-<button id="refresh">Odśwież</button> <button id="clear">Usuń historię</button>
-<div id="status" role="status"></div>
-<table><thead><tr><th>Data i godzina</th><th>IP</th><th>Przeglądarka</th></tr></thead><tbody id="rows"></tbody></table>
-</main><script>
-const rows=document.querySelector("#rows"),status=document.querySelector("#status");
+<body><main><h1>Panel administratora</h1><p>Lista akceptacji regulaminu. Wpisy są automatycznie usuwane po 30 dniach.</p><button id="reload">Odśwież</button><p id="status"></p><table><thead><tr><th>Data i godzina (UTC)</th><th>Adres IP</th></tr></thead><tbody id="rows"></tbody></table></main>
+<script>
 async function load(){
- status.textContent="Ładowanie…";
+ const status=document.getElementById("status"), rows=document.getElementById("rows");
+ status.textContent="Ładowanie…"; rows.innerHTML="";
  try{
   const r=await fetch("/api/admin/visits");
-  if(!r.ok) throw new Error("Brak dostępu lub błąd serwera.");
-  const data=await r.json(); rows.replaceChildren();
+  if(!r.ok) throw new Error("Nie udało się pobrać danych.");
+  const data=await r.json();
   for(const item of data){
-   const tr=document.createElement("tr");
-   for(const value of [new Date(item.visitedAt).toLocaleString("pl-PL"),item.ip,item.userAgent]){
-    const td=document.createElement("td"); td.textContent=value; tr.append(td);
-   }
-   rows.append(tr);
+   const tr=document.createElement("tr"), date=document.createElement("td"), ip=document.createElement("td");
+   date.textContent=item.timestamp; ip.textContent=item.ip;
+   tr.append(date,ip); rows.appendChild(tr);
   }
-  status.textContent=`Liczba zapisanych wizyt: ${data.length}`;
- }catch(e){status.textContent=e.message; rows.replaceChildren();}
+  status.textContent=`Liczba zapisanych akceptacji: ${data.length}`;
+ }catch(e){status.textContent="Błąd ładowania. Odśwież stronę i sprawdź logowanie."}
 }
-document.querySelector("#refresh").addEventListener("click",load);
-document.querySelector("#clear").addEventListener("click",async()=>{
- if(!confirm("Na pewno usunąć całą historię?")) return;
- try{const r=await fetch("/api/admin/visits",{method:"DELETE"});if(!r.ok)throw new Error();await load();}
- catch{status.textContent="Nie udało się usunąć historii.";}
-});
-load();
+document.getElementById("reload").addEventListener("click",load);load();
 </script></body></html>
